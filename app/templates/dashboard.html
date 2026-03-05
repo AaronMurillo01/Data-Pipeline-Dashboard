@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-subtitle">Real-time pipeline monitoring and health metrics</p>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+    <div class="kpi-card kpi-card--pipelines animate-in">
+        <div class="kpi-icon">
+            <i data-lucide="git-branch"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-label">Total Pipelines</div>
+            <div class="kpi-value-row">
+                <div class="kpi-value" data-counter="{{ total_pipelines }}" id="kpi-pipelines">0</div>
+            </div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--success animate-in">
+        <div class="kpi-icon">
+            <i data-lucide="check-circle"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-label">Success Rate (24h)</div>
+            <div class="kpi-value-row">
+                <div class="kpi-value" data-counter="{{ success_rate }}" data-decimals="1" id="kpi-success">0<span class="kpi-unit">%</span></div>
+                <span class="kpi-trend kpi-trend--up">
+                    <svg viewBox="0 0 10 10" fill="none"><path d="M1 7L5 3L9 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    2.1%
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--duration animate-in">
+        <div class="kpi-icon">
+            <i data-lucide="clock"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-label">Avg Duration</div>
+            <div class="kpi-value-row">
+                <div class="kpi-value" data-counter="{{ avg_duration }}" data-decimals="1" id="kpi-duration">0<span class="kpi-unit">s</span></div>
+                <span class="kpi-trend kpi-trend--down">
+                    <svg viewBox="0 0 10 10" fill="none"><path d="M1 3L5 7L9 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    0.8s
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-card--alerts animate-in">
+        <div class="kpi-icon">
+            <i data-lucide="bell"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-label">Active Alerts</div>
+            <div class="kpi-value-row">
+                <div class="kpi-value" data-counter="{{ active_alerts }}" id="kpi-alerts">0</div>
+                {% if active_alerts > 0 %}
+                <span class="kpi-trend kpi-trend--down">{{ active_alerts }} new</span>
+                {% else %}
+                <span class="kpi-trend kpi-trend--neutral">None</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pipeline Table -->
+<div class="table-container animate-in" style="animation-delay: 0.25s;">
+    <div class="table-header">
+        <span class="table-title">Pipeline Overview</span>
+        <div class="live-indicator">
+            <div class="status-dot status-dot--healthy pulse"></div>
+            <span class="status-label">Live</span>
+        </div>
+    </div>
+    <div class="table-toolbar">
+        <input type="text" class="search-input" placeholder="Search pipelines..." id="pipeline-search">
+    </div>
+    <table class="pipeline-table">
+        <thead>
+            <tr>
+                <th>Pipeline</th>
+                <th>Schedule</th>
+                <th>Status</th>
+                <th>Last Run</th>
+                <th>Success Rate</th>
+                <th>Avg Duration</th>
+            </tr>
+        </thead>
+        <tbody id="pipeline-tbody">
+            {% for pd in pipeline_data %}
+            <tr data-pipeline-id="{{ pd.pipeline.id }}" onclick="window.location.href='{{ url_for('pipelines.detail', pipeline_id=pd.pipeline.id) }}'">
+                <td>
+                    <div class="pipeline-name">
+                        <a href="{{ url_for('pipelines.detail', pipeline_id=pd.pipeline.id) }}" onclick="event.stopPropagation()">{{ pd.pipeline.name }}</a>
+                    </div>
+                </td>
+                <td><span class="pipeline-schedule">{{ pd.pipeline.schedule }}</span></td>
+                <td>
+                    {% if pd.last_run %}
+                        <span class="status-badge status-badge--{{ pd.last_run.status }}">
+                            <span class="status-dot status-dot--{{ 'healthy' if pd.last_run.status == 'success' else ('failed' if pd.last_run.status == 'failed' else 'running') }} {{ 'pulse' if pd.last_run.status == 'running' else '' }}"></span>
+                            {{ pd.last_run.status | capitalize }}
+                        </span>
+                    {% else %}
+                        <span class="status-badge status-badge--pending">
+                            <span class="status-dot status-dot--pending"></span>
+                            No runs
+                        </span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if pd.last_run %}
+                        <span class="pipeline-time">{{ pd.last_run.started_at.strftime('%b %d, %H:%M') }}</span>
+                    {% else %}
+                        <span class="pipeline-time">--</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="sparkline-cell">
+                        <span class="sparkline-value {{ 'sparkline-value--high' if pd.success_rate >= 90 else ('sparkline-value--mid' if pd.success_rate >= 70 else 'sparkline-value--low') }}">{{ pd.success_rate }}%</span>
+                        <div class="sparkline">
+                            <svg width="80" height="28" viewBox="0 0 80 28">
+                                {% set points = pd.sparkline %}
+                                {% if points %}
+                                    {% set color = '#10b981' if pd.success_rate >= 90 else ('#f59e0b' if pd.success_rate >= 70 else '#ef4444') %}
+                                    <defs>
+                                        <linearGradient id="sparkGrad-{{ pd.pipeline.id }}" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="{{ color }}" stop-opacity="0.2"/>
+                                            <stop offset="100%" stop-color="{{ color }}" stop-opacity="0"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path
+                                        fill="url(#sparkGrad-{{ pd.pipeline.id }})"
+                                        d="M{% for p in points %}{{ (loop.index0 * 80 / (points|length - 1))|round(1) }},{{ (26 - p * 24 / 100)|round(1) }}{% if not loop.last %} L{% endif %}{% endfor %} L80,28 L0,28 Z"
+                                    />
+                                    <polyline
+                                        fill="none"
+                                        stroke="{{ color }}"
+                                        stroke-width="1.5"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        points="{% for p in points %}{{ (loop.index0 * 80 / (points|length - 1))|round(1) }},{{ (26 - p * 24 / 100)|round(1) }}{% if not loop.last %} {% endif %}{% endfor %}"
+                                    />
+                                {% endif %}
+                            </svg>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <span class="pipeline-time">{{ pd.avg_duration }}s</span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

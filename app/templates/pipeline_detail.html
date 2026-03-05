@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ pipeline.name }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('dashboard.index') }}" class="back-link">
+    <i data-lucide="arrow-left"></i>
+    Back to Dashboard
+</a>
+
+<div class="detail-header">
+    <h1 class="page-title">{{ pipeline.name }}</h1>
+    <div class="detail-actions">
+        <a href="{{ url_for('export.export_csv', pipeline_id=pipeline.id) }}" class="btn btn--sm">
+            <i data-lucide="download"></i>
+            Export CSV
+        </a>
+    </div>
+</div>
+<p class="detail-description">{{ pipeline.description }}</p>
+
+<!-- Stats -->
+<div class="detail-stats">
+    <div class="stat-card animate-in">
+        <div class="stat-label">Total Runs</div>
+        <div class="stat-value">{{ total_runs }}</div>
+    </div>
+    <div class="stat-card animate-in">
+        <div class="stat-label">Failure Rate</div>
+        <div class="stat-value" style="color: {{ 'var(--success)' if failure_rate < 10 else ('var(--warning)' if failure_rate < 25 else 'var(--danger)') }}">{{ failure_rate }}%</div>
+    </div>
+    <div class="stat-card animate-in">
+        <div class="stat-label">Avg Duration</div>
+        <div class="stat-value">{{ avg_duration }}s</div>
+    </div>
+    <div class="stat-card animate-in">
+        <div class="stat-label">Records Processed</div>
+        <div class="stat-value">{{ "{:,}".format(total_records) }}</div>
+    </div>
+</div>
+
+<!-- Flow Diagram -->
+<div class="flow-diagram animate-in" style="animation-delay: 0.2s;">
+    <div class="flow-title">Pipeline Stages</div>
+    <div class="flow-nodes">
+        {% for stage in stages %}
+            {% set status = last_stage_statuses.get(stage.id, 'pending') %}
+            <div class="flow-node flow-node--{{ status }}">
+                <div class="flow-node-box">
+                    {% if stage.stage_type == 'extract' %}
+                        <i data-lucide="database"></i>
+                    {% elif stage.stage_type == 'transform' %}
+                        <i data-lucide="shuffle"></i>
+                    {% elif stage.stage_type == 'load' %}
+                        <i data-lucide="upload"></i>
+                    {% elif stage.stage_type == 'validate' %}
+                        <i data-lucide="shield-check"></i>
+                    {% else %}
+                        <i data-lucide="box"></i>
+                    {% endif %}
+                    <span class="flow-node-label">{{ stage.name.split(' ')[-1] if ' ' in stage.name else stage.name }}</span>
+                </div>
+                <span class="flow-node-type">{{ stage.stage_type }}</span>
+            </div>
+            {% if not loop.last %}
+                <div class="flow-connector {{ 'flow-connector--success' if status == 'success' else '' }}"></div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+    <div class="chart-card animate-in" style="animation-delay: 0.3s;">
+        <div class="chart-title">Run Duration Over Time</div>
+        <div class="chart-canvas-wrap">
+            <canvas id="durationChart"></canvas>
+        </div>
+    </div>
+    <div class="chart-card animate-in" style="animation-delay: 0.35s;">
+        <div class="chart-title">Records Processed</div>
+        <div class="chart-canvas-wrap">
+            <canvas id="recordsChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Run History -->
+<div class="timeline animate-in" style="animation-delay: 0.4s;">
+    <div class="timeline-header">Recent Runs</div>
+    {% for run in runs[:20] %}
+    <div class="timeline-item" onclick="this.classList.toggle('expanded')">
+        <div class="timeline-item-header">
+            <span class="status-badge status-badge--{{ run.status }}">
+                <span class="status-dot status-dot--{{ 'healthy' if run.status == 'success' else ('failed' if run.status == 'failed' else 'running') }}"></span>
+                {{ run.status | capitalize }}
+            </span>
+            <span class="timeline-item-time">{{ run.started_at.strftime('%b %d, %Y %H:%M:%S') }}</span>
+            <span class="timeline-item-duration">
+                {% if run.duration_ms %}{{ (run.duration_ms / 1000)|round(1) }}s{% else %}--{% endif %}
+            </span>
+            <svg class="timeline-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+        </div>
+        <div class="timeline-item-details">
+            {% for sr in run.stage_runs %}
+            <div class="stage-detail">
+                <span class="status-badge status-badge--{{ sr.status }} btn--sm">{{ sr.status | capitalize }}</span>
+                <span class="stage-detail-name">{{ sr.stage.name }}</span>
+                <span class="stage-detail-records">
+                    {% if sr.records_processed %}{{ "{:,}".format(sr.records_processed) }} records{% endif %}
+                </span>
+            </div>
+            {% if sr.error_message %}
+            <div class="error-message">{{ sr.error_message }}</div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const durationLabels = {{ duration_labels | tojson }};
+    const durationValues = {{ duration_values | tojson }};
+    const recordsLabels = {{ records_labels | tojson }};
+    const recordsValues = {{ records_values | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/pipeline.js') }}"></script>
+{% endblock %}

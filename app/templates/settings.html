@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Settings</h1>
+    <p class="page-subtitle">Configure pipeline simulation and system preferences</p>
+</div>
+
+<div class="settings-section animate-in">
+    <div class="settings-section-header">Pipeline Controls</div>
+    {% for pipeline in pipelines %}
+    <div class="setting-row">
+        <div class="setting-info">
+            <div class="setting-name">{{ pipeline.name }}</div>
+            <div class="setting-desc">{{ pipeline.schedule }} &mdash; {{ pipeline.description[:80] }}{% if pipeline.description|length > 80 %}...{% endif %}</div>
+        </div>
+        <div class="setting-control">
+            <label class="toggle">
+                <input type="checkbox" {{ 'checked' if pipeline.is_active }}
+                       onchange="togglePipeline({{ pipeline.id }})">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="settings-section animate-in" style="animation-delay: 0.08s;">
+    <div class="settings-section-header">Failure Rate Simulation</div>
+    {% for pipeline in pipelines %}
+    <div class="setting-row">
+        <div class="setting-info">
+            <div class="setting-name">{{ pipeline.name }}</div>
+            <div class="setting-desc">Current failure rate for simulated runs</div>
+        </div>
+        <div class="setting-control">
+            <div class="range-slider">
+                <input type="range" min="0" max="50" step="1"
+                       value="{{ (pipeline.failure_rate * 100)|int }}"
+                       oninput="updateRateDisplay(this, {{ pipeline.id }})"
+                       onchange="updateFailureRate({{ pipeline.id }}, this.value)">
+                <span class="range-value" id="rate-display-{{ pipeline.id }}">{{ (pipeline.failure_rate * 100)|int }}%</span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="settings-section animate-in" style="animation-delay: 0.16s;">
+    <div class="settings-section-header">Data Export</div>
+    {% for pipeline in pipelines %}
+    <div class="setting-row">
+        <div class="setting-info">
+            <div class="setting-name">{{ pipeline.name }}</div>
+            <div class="setting-desc">Export all run history to CSV</div>
+        </div>
+        <div class="setting-control">
+            <a href="{{ url_for('export.export_csv', pipeline_id=pipeline.id) }}" class="btn btn--sm">
+                <i data-lucide="download"></i>
+                Export CSV
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePipeline(id) {
+    fetch(`/settings/pipeline/${id}/toggle`, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(r => r.json()).then(data => {
+        showToast(
+            `Pipeline ${data.is_active ? 'enabled' : 'disabled'}`,
+            data.is_active ? 'info' : 'warning'
+        );
+    });
+}
+
+function updateRateDisplay(input, id) {
+    document.getElementById(`rate-display-${id}`).textContent = input.value + '%';
+}
+
+function updateFailureRate(id, value) {
+    fetch(`/settings/pipeline/${id}/failure-rate`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ rate: value / 100 })
+    }).then(r => r.json()).then(data => {
+        showToast(`Failure rate updated to ${Math.round(data.failure_rate * 100)}%`, 'info');
+    });
+}
+</script>
+{% endblock %}

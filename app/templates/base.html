@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mission Control{% endblock %} | Pipeline Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Horizontal Top Navigation -->
+        <nav class="top-nav">
+            <a href="{{ url_for('dashboard.index') }}" class="nav-logo">
+                <svg viewBox="0 0 28 28" fill="none">
+                    <rect x="1" y="1" width="26" height="26" rx="6" fill="#4f46e5"/>
+                    <path d="M7 19L10 12L15 15L21 7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="10" cy="12" r="1.5" fill="white"/>
+                    <circle cx="15" cy="15" r="1.5" fill="white"/>
+                    <circle cx="21" cy="7" r="1.5" fill="white"/>
+                </svg>
+                <span class="nav-logo-text">Pipeline <span>Control</span></span>
+            </a>
+
+            <div class="nav-links">
+                <a href="{{ url_for('dashboard.index') }}" class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{{ url_for('alerts.index') }}" class="nav-link {% if request.endpoint == 'alerts.index' %}active{% endif %}">
+                    <i data-lucide="bell"></i>
+                    <span>Alerts</span>
+                </a>
+                <a href="{{ url_for('settings.index') }}" class="nav-link {% if request.endpoint == 'settings.index' %}active{% endif %}">
+                    <i data-lucide="settings"></i>
+                    <span>Settings</span>
+                </a>
+            </div>
+
+            <div class="nav-right">
+                <a href="{{ url_for('api.health') }}" class="nav-icon-btn" target="_blank" title="API Health">
+                    <i data-lucide="activity"></i>
+                </a>
+                <div class="nav-divider"></div>
+                <a href="{{ url_for('auth.logout') }}" class="nav-icon-btn" title="Logout">
+                    <i data-lucide="log-out"></i>
+                </a>
+                <div class="nav-avatar">A</div>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <div class="content-wrapper page-transition">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        lucide.createIcons();
+
+        document.addEventListener('keydown', function(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            switch(e.key.toLowerCase()) {
+                case 'd': window.location.href = '{{ url_for("dashboard.index") }}'; break;
+                case 'a': window.location.href = '{{ url_for("alerts.index") }}'; break;
+                case 's': window.location.href = '{{ url_for("settings.index") }}'; break;
+            }
+        });
+
+        function showToast(message, severity) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast--${severity || 'info'}`;
+            toast.innerHTML = `
+                <div class="toast-icon">
+                    ${severity === 'critical' ? '<i data-lucide="alert-triangle"></i>' :
+                      severity === 'warning' ? '<i data-lucide="alert-circle"></i>' :
+                      '<i data-lucide="info"></i>'}
+                </div>
+                <div class="toast-content">
+                    <p>${message}</p>
+                </div>
+                <button class="toast-close" onclick="this.parentElement.remove()">
+                    <i data-lucide="x"></i>
+                </button>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons({nodes: [toast]});
+            requestAnimationFrame(() => toast.classList.add('toast--visible'));
+            setTimeout(() => {
+                toast.classList.remove('toast--visible');
+                setTimeout(() => toast.remove(), 400);
+            }, 5000);
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
